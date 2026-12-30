@@ -242,28 +242,37 @@ const Core = (() => {
     return out;
   }
 
+  const WAIT = 1500, TRIES = 5;  // ms for one answer, tries for one request
   class Feather {
     constructor(dev, onPress) {
-      this.dev = dev; this.seq = 0; this.wait = null; this.chain = Promise.resolve();
+      this.dev = dev; this.seq = Math.floor(Math.random() * 255); this.lost = 0; this.wait = null; this.chain = Promise.resolve();
       dev.addEventListener('inputreport', e => {
         const d = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
         if (d[0] === 0x30) { onPress?.(d[3] | d[4] << 8, d[5]); return; }
         if (this.wait && d[0] === this.wait.cmd && d[1] === this.wait.seq) { const w = this.wait; this.wait = null; clearTimeout(w.timer); w.ok(d.slice(2)); }
       });
     }
-    // One request at a time; each waits for its own answer.
-    send(cmd, body = []) {
+    // One request at a time; each waits for its own answer. A request or an answer
+    // can get lost when another program talks to the Feather, so it is sent again
+    // with the same number, and an answer to an earlier try still counts.
+    send(cmd, body = [], maybeDone = false) {
       const run = async () => {
         const m = new Uint8Array(64); m[0] = cmd; m[1] = this.seq = this.seq % 255 + 1; m.set(body, 2);
-        const answer = new Promise((ok, no) => { this.wait = {cmd, seq: m[1], ok, timer: setTimeout(() => { this.wait = null; no(new Error("The Feather didn't answer.")); }, 4000)}; });
-        answer.catch(() => {});
-        await this.dev.sendReport(0, m);
-        const r = await answer;
-        if (r[0]) throw new Error('The Feather refused that.');
-        return r.subarray(1);
+        for (let tries = 1; ; tries++) {
+          if (this.gone) throw new Error(this.gone);
+          const answer = new Promise((ok, no) => { this.wait = {cmd, seq: m[1], ok, no, timer: setTimeout(() => { this.wait = null; ok(null); }, WAIT)}; });
+          answer.catch(() => {});
+          await this.dev.sendReport(0, m);
+          const r = await answer;
+          if (!r) { this.lost++; if (tries < TRIES) continue; throw new Error("The Feather didn't answer."); }
+          // Refused after a second try: the first one may have arrived and only its answer got lost.
+          if (r[0] && !(maybeDone && tries > 1)) throw new Error('The Feather refused that.');
+          return r.subarray(1);
+        }
       };
       const p = this.chain.then(run); this.chain = p.catch(() => {}); return p;
     }
+    close(why) { this.gone = why; const w = this.wait; this.wait = null; if (w) { clearTimeout(w.timer); w.no(new Error(why)); } }
     async info() { const r = await this.send(1), v = new DataView(r.buffer, r.byteOffset); return {proto: r[0], fw: `${r[1]}.${r[2]}`, test: !!r[3], state: r[4], page: r[5], seq: v.getUint32(6, true), len: v.getUint32(10, true), max: v.getUint32(14, true), crc: v.getUint32(18, true)}; }
     async diag() {
       const r = await this.send(2), v = new DataView(r.buffer, r.byteOffset), u = o => v.getUint16(o, true);
@@ -276,12 +285,22 @@ const Core = (() => {
       if (crc32(b) !== crc) throw new Error('The layout changed while it was being read. Try again.');
       return b;
     }
+    // The old layout stays in use until the last step, so a save can always be repeated.
     async write(b, progress) {
-      await this.send(0x10, [...le32(b.length), ...le32(crc32(b))]);
-      for (let o = 0; o < b.length; o += 56) { const c = b.subarray(o, o + 56); await this.send(0x11, [...le32(o), c.length, ...c]); progress?.(Math.min(1, (o + 56) / b.length)); }
-      await this.send(0x12);
-      const i = await this.info(); if (i.crc !== crc32(b)) throw new Error("The Feather didn't keep the new layout. The old one is still there.");
-      return i;
+      const crc = crc32(b);
+      for (let round = 1; ; round++) {
+        try {
+          await this.send(0x10, [...le32(b.length), ...le32(crc)]);
+          for (let o = 0; o < b.length; o += 56) { const c = b.subarray(o, o + 56); await this.send(0x11, [...le32(o), c.length, ...c], true); progress?.(Math.min(1, (o + 56) / b.length)); }
+          await this.send(0x12, [], true);
+          const i = await this.info(); if (i.crc !== crc) throw new Error("The Feather didn't keep the new layout.");
+          return i;
+        } catch (e) {
+          if (this.gone) throw new Error(this.gone + ' It keeps the layout it had.');
+          if (round < 2) continue;
+          throw new Error(e.message + ' It keeps the layout it had. Close other tabs or programs that use the Feather, then save again.');
+        }
+      }
     }
     factory() { return this.send(0x14, [0xFA, 0xC7]); }
     live(on) { return this.send(0x20, [on ? 1 : 0]); }
@@ -504,7 +523,7 @@ $('connect').onclick = () => job(async () => {
   else if (d.vendorId === ELGATO) say('That is the Stream Deck itself, plugged straight into this computer. Plug it into the Feather, and connect the Feather here.', true);
   else await open(d);
 });
-navigator.hid?.addEventListener('disconnect', e => { if (feather?.dev === e.device) { feather = null; stopTest(); say('The Feather was unplugged.', true); render(); } });
+navigator.hid?.addEventListener('disconnect', e => { if (feather?.dev === e.device) { const f = feather; feather = null; stopTest(); say('The Feather was unplugged.', true); f.close('The Feather was unplugged.'); render(); } });
 navigator.hid?.addEventListener('connect', () => reconnect());
 const reconnect = () => navigator.hid?.getDevices().then(ds => { const d = ds.find(d => d.vendorId === VID && d.productId === PID && d.collections.some(c => c.usagePage === 0xFF60)); if (d && !feather) job(() => open(d)); });
 reconnect();
