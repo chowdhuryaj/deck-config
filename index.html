@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck Config</title>
+<style>
+:root { --bg:#10130f; --card:#171b14; --card2:#1f241b; --line:#2c3227; --fg:#e8ece1; --muted:#9ba392; --lime:#b6f23a; --err:#ff8a80; --warn:#ffb547; --shell:#0a0c0f; color-scheme:dark; accent-color:var(--lime); }
+@media (prefers-color-scheme: light) { :root { --bg:#f2f3ee; --card:#fff; --card2:#eceee6; --line:#d5d8ce; --fg:#1b1e17; --muted:#5a6152; --lime:#477300; --err:#b3261e; --warn:#8a5000; --shell:#23272d; color-scheme:light; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+h1 { font-size:17px; margin:0; letter-spacing:-.01em; } h2 { font-size:15px; margin:0 0 10px; } h3 { font-size:13px; margin:18px 0 6px; }
+#status { flex:1; min-width:14em; color:var(--muted); font-size:13px; } #status.err { color:var(--err); }
+a { color:var(--lime); }
+button { font:inherit; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--lime); } button:disabled { opacity:.45; cursor:default; }
+button.primary { background:var(--lime); border-color:var(--lime); color:var(--bg); font-weight:600; }
+:is(button,input,select):focus-visible { outline:2px solid var(--lime); outline-offset:2px; }
+input,select { font:inherit; color:var(--fg); background:var(--card2); border:1px solid var(--line); border-radius:8px; padding:6px 8px; min-width:0; }
+input[type=color] { padding:2px; width:42px; height:32px; } input[type=range] { padding:0; }
+nav { display:flex; gap:4px; flex-wrap:wrap; }
+nav button { border-color:transparent; background:none; color:var(--muted); font-weight:550; }
+nav button[aria-current=true] { background:var(--lime); color:var(--bg); }
+main { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,390px); gap:20px; padding:20px; max-width:1180px; margin:auto; align-items:start; }
+main[hidden] { display:none; }
+@media (max-width:820px) { main { grid-template-columns:minmax(0,1fr); padding:14px; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; } .row > .grow { flex:1; }
+label.f { display:block; margin:12px 0 0; font-weight:550; } label.f > :is(select,input:not([type=color]):not([type=range])) { display:block; width:100%; margin-top:4px; font-weight:400; }
+.muted { color:var(--muted); } .small { font-size:12.5px; } .warn { color:var(--warn); } p { margin:8px 0; }
+#deck { background:var(--shell); border-radius:18px; padding:16px; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:12px 0; }
+.tile { padding:0; border:2px solid transparent; border-radius:12px; background:#000; aspect-ratio:1; overflow:hidden; line-height:0; position:relative; }
+.tile canvas { width:100%; height:100%; display:block; pointer-events:none; }
+.tile[aria-pressed=true] { border-color:var(--lime); } .tile.down { box-shadow:0 0 0 4px var(--lime); } .tile.over { border-color:var(--warn); border-style:dashed; }
+#pages { padding-bottom:4px; } #pages button[aria-current=true] { background:var(--card2); color:var(--lime); border-color:var(--line); }
+#icons { display:grid; grid-template-columns:repeat(auto-fill,minmax(46px,1fr)); gap:6px; max-height:210px; overflow:auto; padding:4px; }
+#icons button { padding:3px; aspect-ratio:1; } #icons img { width:100%; height:100%; display:block; border-radius:5px; } #icons button[aria-pressed=true] { border-color:var(--lime); }
+dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:8px 0; } dt { color:var(--muted); } dd { margin:0; }
+ol { padding-left:20px; } li { margin:4px 0; } progress { width:100%; accent-color:var(--lime); }
+#problems:empty { display:none; }
+#how { max-width:1180px; margin:14px auto 0; padding:0 20px; color:var(--muted); } #how.warn { color:var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Deck Config</h1>
+  <nav aria-label="Sections"><button data-tab="buttons" aria-current="true">Buttons</button><button data-tab="feather">Feather</button></nav>
+  <span id="status" role="status">Not connected. You can still edit and save a file.</span>
+  <button id="connect">Connect Feather</button>
+  <button id="save" class="primary" disabled>Save to Feather</button>
+</header>
+<p id="how" class="small">This page connects to the <b>Feather</b>, not to the Stream Deck. Put the firmware on the Feather, plug the Stream Deck into the Feather, plug the Feather into this computer, then click Connect Feather.</p>
+<progress id="bar" max="1" value="0" hidden aria-label="Progress"></progress>
+
+<main id="tab-buttons">
+  <section class="card" aria-label="Buttons">
+    <div class="row"><nav id="pages" class="grow" aria-label="Pages"></nav><button id="add-page">Add page</button></div>
+    <div id="deck" role="group" aria-label="The 15 buttons"></div>
+    <p class="muted small">Click a button to edit it. Drag one onto another to swap them.</p>
+    <div id="problems" class="warn small"></div>
+    <div class="row">
+      <label class="grow">Page name <input id="page-name" maxlength="24"></label>
+      <button id="page-left" title="Move this page earlier">Move left</button><button id="page-right" title="Move this page later">Move right</button><button id="page-del">Delete page</button>
+    </div>
+    <div class="row"><button id="undo" disabled>Undo</button><button id="test">Test buttons</button><span class="grow"></span><button id="export">Save as file</button><button id="import">Open file</button></div>
+    <p id="test-note" class="muted small" hidden>Testing: press buttons on the MK.2 and they light up here. Nothing is typed until you stop.</p>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </section>
+
+  <section class="card" aria-label="Edit button">
+    <h2 id="edit-title">Button 1</h2>
+    <label class="f">What it does
+      <select id="action"></select>
+    </label>
+    <p id="does" class="muted small"></p>
+    <div id="f-page"><label class="f">Page to open <select id="target"></select></label></div>
+    <div id="f-key">
+      <h3>Key it sends</h3>
+      <div class="row" id="mods"></div>
+      <div class="row"><select id="keycode" class="grow" aria-label="Key"></select><button id="record">Record</button></div>
+      <p id="key-note" class="small"></p>
+      <label class="f">Double tap <select id="double"></select></label>
+      <label class="f">Hold <select id="hold"></select></label>
+      <p id="wait-note" class="muted small"></p>
+    </div>
+    <label class="f">Label <input id="label" maxlength="24"></label>
+    <div class="row"><label>Background <input id="bg" type="color"></label><button id="upload">Use my own picture</button><button id="clear">Clear button</button></div>
+    <h3>Icon</h3>
+    <div id="icons"></div>
+    <input id="picture" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+  </section>
+</main>
+
+<main id="tab-feather" hidden>
+  <section class="card">
+    <h2>Screen</h2>
+    <label class="f">Brightness <span id="bright-v"></span><input id="bright" type="range" min="5" max="100" step="5" style="width:100%"></label>
+    <label class="f">Dim when unused <select id="idle"><option value="0">Never</option><option value="5">After 5 minutes</option><option value="15">After 15 minutes</option><option value="30">After 30 minutes</option><option value="60">After an hour</option></select></label>
+    <p class="muted small">Dimmed buttons still work on the first press. The screen goes dark while the PC sleeps. Both settings are stored with Save to Feather.</p>
+    <h2 style="margin-top:22px">Start over</h2>
+    <div class="row"><button id="load">Read the Feather again</button><button id="builtin">Load the original layout</button></div>
+    <p class="muted small">Loading the original layout only changes this page until you save.</p>
+    <h2 style="margin-top:22px">Update the firmware</h2>
+    <p>Do this on your own computer, not a work one: the Feather shows up as a drive while it updates.</p>
+    <ol><li>Save your layout as a file first.</li><li>Click <b>Start update mode</b>, or hold BOOT and tap RESET on the Feather.</li><li>Drag the <a href="deck-adapter.uf2" download>firmware file</a> onto the drive called RPI-RP2. The Feather restarts by itself.</li></ol>
+    <div class="row"><button id="boot" disabled>Start update mode</button></div>
+  </section>
+  <section class="card">
+    <h2>Check</h2>
+    <p id="health" class="muted">Connect the Feather to see how it's doing.</p>
+    <dl id="diag"></dl>
+    <div class="row"><button id="copy" disabled>Copy report</button></div>
+    <h3>The light on the Feather</h3>
+    <dl><dt>Green</dt><dd>The MK.2 works</dd><dt>Amber</dt><dd>It sees the MK.2 but can't draw yet</dd><dt>Blue</dt><dd>Nothing in the Feather's USB port</dd><dt>Red</dt><dd>Something that isn't a 15-button Stream Deck</dd></dl>
+  </section>
+</main>
+
+<script>// Layout file and USB protocol. No page code in here, so node can test it.
+const Core = (() => {
+  const KEYS = 15, MAX_PAGES = 8, MAX_BUNDLE = 1000 * 1024, MAX_JPEG = 16384;
+  const NONE = 0, KEY = 1, PAGE = 2;
+  const MODS = [['Ctrl', 1], ['Shift', 2], ['Alt', 4], ['Win', 8]];
+
+  // [HID code, name, browser code]
+  const KEYCODES = [];
+  for (let i = 0; i < 12; i++) KEYCODES.push([0x68 + i, 'F' + (13 + i), 'F' + (13 + i)]);
+  for (let i = 0; i < 12; i++) KEYCODES.push([0x3A + i, 'F' + (1 + i), 'F' + (1 + i)]);
+  for (let i = 0; i < 26; i++) { const c = String.fromCharCode(65 + i); KEYCODES.push([4 + i, c, 'Key' + c]); }
+  for (let i = 0; i < 10; i++) { const c = String((i + 1) % 10); KEYCODES.push([0x1E + i, c, 'Digit' + c]); }
+  KEYCODES.push([0x28, 'Enter', 'Enter'], [0x29, 'Esc', 'Escape'], [0x2A, 'Backspace', 'Backspace'], [0x2B, 'Tab', 'Tab'], [0x2C, 'Space', 'Space'],
+    [0x2D, '-', 'Minus'], [0x2E, '=', 'Equal'], [0x2F, '[', 'BracketLeft'], [0x30, ']', 'BracketRight'], [0x31, '\\', 'Backslash'], [0x33, ';', 'Semicolon'],
+    [0x34, "'", 'Quote'], [0x35, '`', 'Backquote'], [0x36, ',', 'Comma'], [0x37, '.', 'Period'], [0x38, '/', 'Slash'],
+    [0x49, 'Insert', 'Insert'], [0x4A, 'Home', 'Home'], [0x4B, 'Page Up', 'PageUp'], [0x4C, 'Delete', 'Delete'], [0x4D, 'End', 'End'], [0x4E, 'Page Down', 'PageDown'],
+    [0x4F, 'Right', 'ArrowRight'], [0x50, 'Left', 'ArrowLeft'], [0x51, 'Down', 'ArrowDown'], [0x52, 'Up', 'ArrowUp']);
+  const keyName = c => (KEYCODES.find(k => k[0] === c) || [0, c ? 'key 0x' + c.toString(16) : 'no key'])[1];
+  const comboName = k => [...MODS.filter(m => k.mods & m[1]).map(m => m[0]), keyName(k.key)].join('+');
+  const parseCombo = s => {
+    const parts = s.split('+'), name = parts.pop();
+    const c = KEYCODES.find(k => k[1] === name);
+    if (!c) throw new Error('Unknown key ' + s);
+    return {mods: parts.reduce((a, p) => { const m = MODS.find(x => x[0] === p); if (!m) throw new Error('Unknown key ' + s); return a | m[1]; }, 0), key: c[0]};
+  };
+  // F13 to F24 do nothing by themselves in PACS, Epic or a browser.
+  const isSafe = k => k.key >= 0x68 && k.key <= 0x73;
+
+  const table = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let j = 0; j < 8; j++) c = c & 1 ? c >>> 1 ^ 0xEDB88320 : c >>> 1; t[i] = c; } return t; })();
+  const crc32 = b => { let c = ~0; for (const x of b) c = c >>> 8 ^ table[(c ^ x) & 255]; return ~c >>> 0; };
+
+  // layout: {name, brightness, idleMinutes, idleLevel, pages: [{name, keys: [key x15]}]}
+  // key: {type, mode, mods, key, page, dmods, dkey (double tap), hmods, hkey (hold), icon, img, label, bg, does}
+  function encode(layout, jpegs) {
+    const n = layout.pages.length;
+    if (n < 1 || n > MAX_PAGES) throw new Error(`A layout has 1 to ${MAX_PAGES} pages.`);
+    const base = 32 + n * KEYS * 16, meta = new TextEncoder().encode(JSON.stringify({
+      v: 1, name: layout.name, pages: layout.pages.map(p => p.name),
+      keys: layout.pages.map(p => p.keys.map(k => { const {icon, img, label, bg, does} = k; return {icon, img, label, bg, does}; }))}));
+    const blobs = [], at = new Map(); let end = base;
+    const put = j => {
+      const id = Array.from(j).join(); if (at.has(id)) return at.get(id);
+      const o = end; at.set(id, o); blobs.push([o, j]); end += j.length + 3 & ~3; return o;
+    };
+    const rows = [];
+    layout.pages.forEach((p, pi) => p.keys.forEach((k, ki) => {
+      const j = jpegs[pi][ki];
+      if (j && j.length > MAX_JPEG) throw new Error(`The picture on "${k.label || 'button ' + (ki + 1)}" is too big.`);
+      rows.push([k, j && j.length ? put(j) : 0, j ? j.length : 0]);
+    }));
+    const total = end + meta.length;
+    if (total > MAX_BUNDLE) throw new Error('This layout is too big. Use fewer or smaller pictures.');
+    const b = new Uint8Array(total), v = new DataView(b.buffer);
+    v.setUint32(0, 0x42464453, true); v.setUint16(4, 1, true);
+    b[6] = n; b[7] = layout.brightness; b[8] = layout.idleMinutes; b[9] = layout.idleLevel;
+    v.setUint32(12, total, true); v.setUint32(16, end, true); v.setUint32(20, meta.length, true);
+    rows.forEach(([k, off, len], i) => {
+      const o = 32 + i * 16;
+      b[o] = k.type; b[o + 1] = k.type === KEY ? k.mode : 0;
+      if (k.type === KEY) { b[o + 2] = k.mods; b[o + 3] = k.key; b[o + 5] = k.dkey ? k.dmods : 0; b[o + 6] = k.dkey; b[o + 7] = k.hkey ? k.hmods : 0; b[o + 14] = k.hkey; }
+      if (k.type === PAGE) { if (!(k.page >= 0 && k.page < n)) throw new Error(`"${k.label || 'A button'}" opens a page that is gone.`); b[o + 4] = k.page; }
+      v.setUint32(o + 8, off, true); v.setUint16(o + 12, len, true);
+    });
+    for (const [o, j] of blobs) b.set(j, o);
+    b.set(meta, end);
+    return b;
+  }
+
+  function decode(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.length);
+    if (b.length < 32 || v.getUint32(0, true) !== 0x42464453 || v.getUint32(12, true) !== b.length) throw new Error("That isn't a layout this page knows.");
+    if (v.getUint16(4, true) !== 1) throw new Error('This layout needs a newer version of this page.');
+    const n = b[6], mo = v.getUint32(16, true), ml = v.getUint32(20, true);
+    let meta = {}; try { meta = JSON.parse(new TextDecoder().decode(b.subarray(mo, mo + ml))); } catch {}
+    const pages = [];
+    for (let p = 0; p < n; p++) {
+      const keys = [];
+      for (let i = 0; i < KEYS; i++) {
+        const o = 32 + (p * KEYS + i) * 16, m = meta.keys?.[p]?.[i] || {};
+        keys.push(clean({...m, type: b[o], mode: b[o + 1], mods: b[o + 2], key: b[o + 3], page: b[o + 4], dmods: b[o + 5], dkey: b[o + 6], hmods: b[o + 7], hkey: b[o + 14]}));
+      }
+      pages.push({name: String(meta.pages?.[p] || `Page ${p + 1}`).slice(0, 24), keys});
+    }
+    return {name: String(meta.name || 'My layout').slice(0, 40), brightness: b[7], idleMinutes: b[8], idleLevel: b[9], pages};
+  }
+
+  // Only known fields with known shapes get through, whatever a file says.
+  const blank = () => ({type: NONE, mode: 0, mods: 0, key: 0, page: 0, dmods: 0, dkey: 0, hmods: 0, hkey: 0, icon: '', img: '', label: '', bg: '#14171c', does: ''});
+  const num = (x, max) => Number.isInteger(x) && x >= 0 && x <= max ? x : 0;
+  function clean(k) {
+    k = k || {};
+    return {type: num(k.type, 2), mode: num(k.mode, 2), mods: num(k.mods, 15), key: num(k.key, 0xA4), page: num(k.page, MAX_PAGES - 1),
+      dmods: num(k.dmods, 15), dkey: num(k.dkey, 0xA4), hmods: num(k.hmods, 15), hkey: num(k.hkey, 0xA4),
+      icon: /^[\w-]{1,40}$/.test(k.icon || '') ? k.icon : '', img: /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(k.img || '') ? k.img : '',
+      label: String(k.label || '').slice(0, 24), bg: /^#[0-9a-f]{6}$/i.test(k.bg || '') ? k.bg : '#14171c', does: String(k.does || '').slice(0, 120)};
+  }
+  function cleanLayout(l) {
+    if (!l || !Array.isArray(l.pages) || !l.pages.length || l.pages.length > MAX_PAGES) throw new Error("That file isn't a layout from this page.");
+    const lim = (x, d) => Number.isInteger(x) && x >= 0 && x <= 100 ? x : d;
+    const pages = l.pages.map((p, i) => ({name: String(p.name || `Page ${i + 1}`).slice(0, 24), keys: Array.from({length: KEYS}, (_, j) => clean(p.keys?.[j]))}));
+    for (const p of pages) for (const k of p.keys) if (k.type === PAGE && k.page >= pages.length) k.page = 0;
+    return {name: String(l.name || 'My layout').slice(0, 40), brightness: lim(l.brightness, 70), idleMinutes: num(l.idleMinutes, 240), idleLevel: lim(l.idleLevel, 10), pages};
+  }
+
+  // Page edits keep every "opens a page" button pointing at the right page.
+  function removePage(l, i) {
+    l.pages.splice(i, 1);
+    for (const p of l.pages) for (let j = 0; j < KEYS; j++) { const k = p.keys[j]; if (k.type !== PAGE) continue; if (k.page === i) p.keys[j] = blank(); else if (k.page > i) k.page--; }
+  }
+  function movePage(l, from, to) {
+    const order = l.pages.map((_, i) => i); order.splice(to, 0, order.splice(from, 1)[0]);
+    l.pages = order.map(i => l.pages[i]);
+    for (const p of l.pages) for (const k of p.keys) if (k.type === PAGE) k.page = order.indexOf(k.page);
+  }
+  // Pages nothing leads to, and pages with no way out.
+  function pageProblems(l) {
+    const seen = new Set([0]), todo = [0];
+    while (todo.length) for (const k of l.pages[todo.pop()].keys) if (k.type === PAGE && !seen.has(k.page)) { seen.add(k.page); todo.push(k.page); }
+    const out = [];
+    l.pages.forEach((p, i) => {
+      if (!seen.has(i)) out.push(`No button opens "${p.name}".`);
+      if (l.pages.length > 1 && seen.has(i) && !p.keys.some(k => k.type === PAGE && k.page !== i)) out.push(`"${p.name}" has no button to leave it.`);
+    });
+    return out;
+  }
+
+  class Feather {
+    constructor(dev, onPress) {
+      this.dev = dev; this.seq = 0; this.wait = null; this.chain = Promise.resolve();
+      dev.addEventListener('inputreport', e => {
+        const d = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
+        if (d[0] === 0x30) { onPress?.(d[3] | d[4] << 8, d[5]); return; }
+        if (this.wait && d[0] === this.wait.cmd && d[1] === this.wait.seq) { const w = this.wait; this.wait = null; clearTimeout(w.timer); w.ok(d.slice(2)); }
+      });
+    }
+    // One request at a time; each waits for its own answer.
+    send(cmd, body = []) {
+      const run = async () => {
+        const m = new Uint8Array(64); m[0] = cmd; m[1] = this.seq = this.seq % 255 + 1; m.set(body, 2);
+        const answer = new Promise((ok, no) => { this.wait = {cmd, seq: m[1], ok, timer: setTimeout(() => { this.wait = null; no(new Error("The Feather didn't answer.")); }, 4000)}; });
+        answer.catch(() => {});
+        await this.dev.sendReport(0, m);
+        const r = await answer;
+        if (r[0]) throw new Error('The Feather refused that.');
+        return r.subarray(1);
+      };
+      const p = this.chain.then(run); this.chain = p.catch(() => {}); return p;
+    }
+    async info() { const r = await this.send(1), v = new DataView(r.buffer, r.byteOffset); return {proto: r[0], fw: `${r[1]}.${r[2]}`, test: !!r[3], state: r[4], page: r[5], seq: v.getUint32(6, true), len: v.getUint32(10, true), max: v.getUint32(14, true), crc: v.getUint32(18, true)}; }
+    async diag() {
+      const r = await this.send(2), v = new DataView(r.buffer, r.byteOffset), u = o => v.getUint16(o, true);
+      return {state: r[0], pictureWay: r[1] ? 'control' : 'normal', vid: u(2), pid: u(4), inSize: u(6), outSize: u(8), lastIn: u(10), attaches: u(12), detaches: u(14), resets: u(16),
+        reportsIn: v.getUint32(18, true), reportsOut: v.getUint32(22, true), inErrors: u(26), outErrors: u(28), outTimeouts: u(30), featureErrors: u(32), pictures: u(34), drawMs: u(36), upMs: v.getUint32(46, true)};
+    }
+    async read(progress) {
+      const {len, crc} = await this.info(), b = new Uint8Array(len);
+      for (let o = 0; o < len;) { const r = await this.send(0x13, le32(o)), n = r[0]; if (!n) throw new Error('Reading stopped early.'); b.set(r.subarray(1, 1 + n), o); o += n; progress?.(o / len); }
+      if (crc32(b) !== crc) throw new Error('The layout changed while it was being read. Try again.');
+      return b;
+    }
+    async write(b, progress) {
+      await this.send(0x10, [...le32(b.length), ...le32(crc32(b))]);
+      for (let o = 0; o < b.length; o += 56) { const c = b.subarray(o, o + 56); await this.send(0x11, [...le32(o), c.length, ...c]); progress?.(Math.min(1, (o + 56) / b.length)); }
+      await this.send(0x12);
+      const i = await this.info(); if (i.crc !== crc32(b)) throw new Error("The Feather didn't keep the new layout. The old one is still there.");
+      return i;
+    }
+    factory() { return this.send(0x14, [0xFA, 0xC7]); }
+    live(on) { return this.send(0x20, [on ? 1 : 0]); }
+    bootloader() { return this.send(0x40, [...'BOOT'].map(c => c.charCodeAt(0))); }
+  }
+  const le32 = x => [x & 255, x >>> 8 & 255, x >>> 16 & 255, x >>> 24 & 255];
+
+  return {KEYS, MAX_PAGES, NONE, KEY, PAGE, MODS, KEYCODES, keyName, comboName, parseCombo, isSafe, crc32, encode, decode, clean, cleanLayout, blank, removePage, movePage, pageProblems, Feather};
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+<script>const DATA = {"layout":{"name":"PowerScribe","brightness":70,"idleMinutes":0,"idleLevel":10,"pages":[{"name":"PowerScribe","keys":[{"type":1,"mode":0,"mods":1,"key":104,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"prev","img":"","label":"PREV FIELD","bg":"#14171c","does":"Previous field"},{"type":1,"mode":2,"mods":2,"key":113,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"backspace","img":"","label":"BACKSPACE","bg":"#14171c","does":"Delete one character back"},{"type":1,"mode":0,"mods":1,"key":105,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"dictate","img":"","label":"DICTATE","bg":"#c62828","does":"Dictation on/off"},{"type":1,"mode":2,"mods":2,"key":114,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"delete","img":"","label":"DELETE","bg":"#14171c","does":"Delete one character forward"},{"type":1,"mode":0,"mods":1,"key":106,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"next","img":"","label":"NEXT FIELD","bg":"#14171c","does":"Next field"},{"type":1,"mode":2,"mods":1,"key":107,"page":0,"dmods":1,"dkey":108,"hmods":0,"hkey":0,"icon":"selWord","img":"","label":"SEL WORD","bg":"#14171c","does":"Select the next word"},{"type":1,"mode":2,"mods":1,"key":112,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"delWordL","img":"","label":"‹ DEL WORD","bg":"#14171c","does":"Delete the word before the cursor"},{"type":1,"mode":2,"mods":1,"key":110,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"up","img":"","label":"UP","bg":"#14171c","does":"Arrow up"},{"type":1,"mode":2,"mods":1,"key":113,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"delWordR","img":"","label":"DEL WORD ›","bg":"#14171c","does":"Delete the word after the cursor"},{"type":1,"mode":0,"mods":2,"key":108,"page":0,"dmods":0,"dkey":0,"hmods":2,"hkey":110,"icon":"undo","img":"","label":"UNDO / REDO","bg":"#14171c","does":"Undo"},{"type":1,"mode":0,"mods":2,"key":105,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"enter","img":"","label":"ENTER","bg":"#14171c","does":"Enter key"},{"type":1,"mode":2,"mods":1,"key":114,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"left","img":"","label":"LEFT","bg":"#14171c","does":"Arrow left"},{"type":1,"mode":2,"mods":1,"key":115,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"down","img":"","label":"DOWN","bg":"#14171c","does":"Arrow down"},{"type":1,"mode":2,"mods":2,"key":104,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"right","img":"","label":"RIGHT","bg":"#14171c","does":"Arrow right"},{"type":2,"mode":0,"mods":0,"key":0,"page":1,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"pageNext","img":"","label":"PACS","bg":"#14171c","does":""}]},{"name":"PACS tools","keys":[{"type":1,"mode":0,"mods":3,"key":107,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"ruler","img":"","label":"RULER","bg":"#14171c","does":"Ruler"},{"type":1,"mode":0,"mods":3,"key":108,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"roi","img":"","label":"ROI","bg":"#14171c","does":"ROI"},{"type":1,"mode":0,"mods":3,"key":109,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"spine","img":"","label":"SPINE LABELS","bg":"#14171c","does":"Spine labels"},{"type":1,"mode":0,"mods":3,"key":110,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"scout","img":"","label":"SCOUT LINES","bg":"#14171c","does":"Scout line mode"},{"type":1,"mode":0,"mods":3,"key":111,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"localizer","img":"","label":"LOCALIZER","bg":"#14171c","does":"Localizer mode"},{"type":1,"mode":0,"mods":3,"key":112,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"overlays","img":"","label":"OVERLAYS","bg":"#14171c","does":"Show or hide the text on images"},{"type":1,"mode":0,"mods":3,"key":113,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"measure","img":"","label":"MEASURE","bg":"#14171c","does":"Show or hide the measuring tools"},{"type":1,"mode":2,"mods":3,"key":114,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"imgUp","img":"","label":"IMAGE UP","bg":"#14171c","does":"Scroll one image up"},{"type":1,"mode":0,"mods":3,"key":115,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"cine","img":"","label":"CINE","bg":"#14171c","does":"Play or stop cine"},{"type":2,"mode":0,"mods":0,"key":0,"page":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"winFolder","img":"","label":"WINDOWING","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":1,"mode":0,"mods":2,"key":106,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"serPrev","img":"","label":"PREV SERIES","bg":"#14171c","does":"Previous series"},{"type":1,"mode":2,"mods":2,"key":107,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"imgDown","img":"","label":"IMAGE DOWN","bg":"#14171c","does":"Scroll one image down"},{"type":1,"mode":0,"mods":2,"key":111,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"serNext","img":"","label":"NEXT SERIES","bg":"#14171c","does":"Next series"},{"type":2,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"pagePrev","img":"","label":"REPORT","bg":"#14171c","does":""}]},{"name":"Windowing","keys":[{"type":2,"mode":0,"mods":0,"key":0,"page":1,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"folderBack","img":"","label":"BACK","bg":"#14171c","does":""},{"type":1,"mode":0,"mods":3,"key":104,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win1","img":"","label":"SOFT TISSUE","bg":"#14171c","does":"Soft tissue window"},{"type":1,"mode":0,"mods":3,"key":105,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win2","img":"","label":"BONE","bg":"#14171c","does":"Bone window"},{"type":1,"mode":0,"mods":3,"key":106,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win3","img":"","label":"BRAIN","bg":"#14171c","does":"Brain window"},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":1,"mode":0,"mods":2,"key":112,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win4","img":"","label":"LIVER","bg":"#14171c","does":"Liver window"},{"type":1,"mode":0,"mods":2,"key":115,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win6","img":"","label":"STROKE","bg":"#14171c","does":"Stroke window"},{"type":1,"mode":0,"mods":2,"key":109,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win9","img":"","label":"LUNG","bg":"#14171c","does":"Lung window"},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""},{"type":0,"mode":0,"mods":0,"key":0,"page":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"","img":"","label":"","bg":"#14171c","does":""}]}]},"icons":{"backspace":"\u003cpath d=\"M46 32H120Q126 32 126 38V82Q126 88 120 88H46L18 60Z\" fill=\"none\" stroke=\"#ff9f43\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M68 47L94 73M94 47L68 73\" fill=\"none\" stroke=\"#fff\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","cine":"\u003crect x=\"14\" y=\"16\" width=\"116\" height=\"80\" rx=\"9\" fill=\"#2b323c\"/>\u003crect x=\"22\" y=\"22\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"22\" y=\"81\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"42\" y=\"22\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"42\" y=\"81\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"62\" y=\"22\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"62\" y=\"81\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"82\" y=\"22\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"82\" y=\"81\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"102\" y=\"22\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003crect x=\"102\" y=\"81\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#5c6675\"/>\u003cpath d=\"M58 40L90 56L58 72Z\" fill=\"#3ddbb8\" stroke=\"#3ddbb8\" stroke-width=\"4\" stroke-linejoin=\"round\"/>","delWordL":"\u003cg opacity=\"1\">\u003ctext x=\"58\" y=\"72\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"40\" fill=\"#cfd6df\" text-anchor=\"middle\">abc\u003c/text>\u003c/g>\u003cpath d=\"M16 62H100\" fill=\"none\" stroke=\"#ff9f43\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M113 30H127M120 30V88M113 88H127\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","delWordR":"\u003cg opacity=\"1\">\u003ctext x=\"86\" y=\"72\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"40\" fill=\"#cfd6df\" text-anchor=\"middle\">abc\u003c/text>\u003c/g>\u003cpath d=\"M44 62H128\" fill=\"none\" stroke=\"#ff9f43\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M17 30H31M24 30V88M17 88H31\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","delete":"\u003cg transform=\"translate(144 0) scale(-1 1)\">\u003cpath d=\"M46 32H120Q126 32 126 38V82Q126 88 120 88H46L18 60Z\" fill=\"none\" stroke=\"#ff9f43\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M68 47L94 73M94 47L68 73\" fill=\"none\" stroke=\"#fff\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003c/g>","dictate":"\u003crect x=\"54\" y=\"14\" width=\"36\" height=\"54\" rx=\"18\" fill=\"#fff\"/>\u003cpath d=\"M40 50V54A32 32 0 0 0 104 54V50M72 87V99M54 99H90\" fill=\"none\" stroke=\"#fff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","down":"\u003cpath d=\"M72 26V94M42 64L72 94L102 64\" fill=\"none\" stroke=\"#eef2f7\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","enter":"\u003cpath d=\"M112 28V58Q112 68 102 68H32M56 44L32 68L56 92\" fill=\"none\" stroke=\"#eef2f7\" stroke-width=\"11\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","folderBack":"\u003cpath d=\"M60 24L30 54L60 84M32 54H88Q114 54 114 84V92\" fill=\"none\" stroke=\"#9aa4b2\" stroke-width=\"11\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","imgDown":"\u003crect x=\"58\" y=\"22\" width=\"66\" height=\"20\" rx=\"5\" fill=\"#2f7f72\"/>\u003crect x=\"58\" y=\"48\" width=\"66\" height=\"20\" rx=\"5\" fill=\"#2f7f72\"/>\u003crect x=\"58\" y=\"74\" width=\"66\" height=\"20\" rx=\"5\" fill=\"#fff\"/>\u003cpath d=\"M32 26V92M14 74L32 92L50 74\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","imgUp":"\u003crect x=\"58\" y=\"22\" width=\"66\" height=\"20\" rx=\"5\" fill=\"#fff\"/>\u003crect x=\"58\" y=\"48\" width=\"66\" height=\"20\" rx=\"5\" fill=\"#2f7f72\"/>\u003crect x=\"58\" y=\"74\" width=\"66\" height=\"20\" rx=\"5\" fill=\"#2f7f72\"/>\u003cpath d=\"M32 92V26M14 44L32 26L50 44\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","left":"\u003cpath d=\"M108 60H36M66 30L36 60L66 90\" fill=\"none\" stroke=\"#eef2f7\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","localizer":"\u003crect x=\"10\" y=\"22\" width=\"56\" height=\"68\" rx=\"7\" fill=\"#2b323c\"/>\u003crect x=\"78\" y=\"22\" width=\"56\" height=\"68\" rx=\"7\" fill=\"#2b323c\"/>\u003cpath d=\"M38 34V78M16 56H60\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M106 34V78M84 56H128\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ccircle cx=\"38\" cy=\"56\" r=\"8\" fill=\"#fff\"/>\u003ccircle cx=\"106\" cy=\"56\" r=\"8\" fill=\"#fff\"/>","measure":"\u003cpath d=\"M20 24H64M20 14V34M64 14V34\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M124 40L84 40L112 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cellipse cx=\"42\" cy=\"76\" rx=\"24\" ry=\"17\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"7\"/>\u003cpath d=\"M116 94L94 66\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M92 82L92 63L110 68\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","next":"\u003cpath d=\"M26 34H16V86H26M66 34H76V86H66\" fill=\"none\" stroke=\"#5db0ff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M33 60H59\" fill=\"none\" stroke=\"#5db0ff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M90 60H128M115 47L128 60L115 73\" fill=\"none\" stroke=\"#fff\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","overlays":"\u003crect x=\"18\" y=\"12\" width=\"108\" height=\"88\" rx=\"8\" fill=\"#2b323c\"/>\u003ccircle cx=\"72\" cy=\"58\" r=\"21\" fill=\"#5c6675\"/>\u003cpath d=\"M28 26H58M28 38H48M86 88H116M96 76H116\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","pageNext":"\u003cpath d=\"M100 30L122 54L100 78\" fill=\"none\" stroke=\"#9aa4b2\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003crect x=\"18\" y=\"18\" width=\"66\" height=\"72\" rx=\"8\" fill=\"#0b0d10\" stroke=\"#3ddbb8\" stroke-width=\"6\"/>\u003cpath d=\"M48 32Q30 34 29 58Q31 76 46 74ZM54 32Q72 34 73 58Q71 76 56 74Z\" fill=\"#8f98a4\"/>","pagePrev":"\u003cpath d=\"M44 30L22 54L44 78\" fill=\"none\" stroke=\"#9aa4b2\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003crect x=\"62\" y=\"16\" width=\"62\" height=\"78\" rx=\"8\" fill=\"#eef2f7\"/>\u003cpath d=\"M76 34H110M76 48H110M76 62H98\" fill=\"none\" stroke=\"#14171c\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ccircle cx=\"108\" cy=\"78\" r=\"8\" fill=\"#c62828\"/>","prev":"\u003cpath d=\"M78 34H68V86H78M118 34H128V86H118\" fill=\"none\" stroke=\"#5db0ff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M85 60H111\" fill=\"none\" stroke=\"#5db0ff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M54 60H16M29 47L16 60L29 73\" fill=\"none\" stroke=\"#fff\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","right":"\u003cpath d=\"M36 60H108M78 30L108 60L78 90\" fill=\"none\" stroke=\"#eef2f7\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","roi":"\u003cellipse cx=\"72\" cy=\"58\" rx=\"48\" ry=\"34\" fill=\"#3ddbb8\" fill-opacity=\".2\" stroke=\"#3ddbb8\" stroke-width=\"7\" stroke-dasharray=\"14 9.3\"/>\u003cpath d=\"M72 46V70M60 58H84\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","ruler":"\u003cpath d=\"M20 92L106 20\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M20 92l10 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M37 78l10 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M54 63l10 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M72 49l10 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M89 34l10 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M106 20l10 12\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M14 85l12 14M100 13l12 14\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","scout":"\u003crect x=\"22\" y=\"12\" width=\"100\" height=\"88\" rx=\"8\" fill=\"#2b323c\"/>\u003cpath d=\"M30 28H114\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M30 42H114\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M30 56H114\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M30 70H114\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M30 84H114\" fill=\"none\" stroke=\"#3ddbb8\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","selWord":"\u003crect x=\"52\" y=\"20\" width=\"80\" height=\"44\" rx=\"7\" fill=\"#b69cff\"/>\u003ctext x=\"92\" y=\"54\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"36\" fill=\"#14171c\" text-anchor=\"middle\">abc\u003c/text>\u003cpath d=\"M29 18H43M36 18V66M29 66H43\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M20 88H60M50 78L60 88L50 98\" fill=\"none\" stroke=\"#b69cff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cpath d=\"M124 88H84M94 78L84 88L94 98M112 78L102 88L112 98\" fill=\"none\" stroke=\"#b69cff\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","serNext":"\u003crect x=\"12\" y=\"24\" width=\"52\" height=\"64\" rx=\"7\" fill=\"#2f7f72\"/>\u003crect x=\"80\" y=\"24\" width=\"52\" height=\"64\" rx=\"7\" fill=\"#fff\"/>\u003cpath d=\"M96 38L116 56L96 74\" fill=\"none\" stroke=\"#14171c\" stroke-width=\"11\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","serPrev":"\u003cg transform=\"translate(144 0) scale(-1 1)\">\u003crect x=\"12\" y=\"24\" width=\"52\" height=\"64\" rx=\"7\" fill=\"#2f7f72\"/>\u003crect x=\"80\" y=\"24\" width=\"52\" height=\"64\" rx=\"7\" fill=\"#fff\"/>\u003cpath d=\"M96 38L116 56L96 74\" fill=\"none\" stroke=\"#14171c\" stroke-width=\"11\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003c/g>","spine":"\u003crect x=\"34\" y=\"8\" width=\"42\" height=\"24\" rx=\"6\" fill=\"#cfd6df\"/>\u003cpath d=\"M76 20h12\" fill=\"none\" stroke=\"#5c6675\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ctext x=\"108\" y=\"29\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"23\" fill=\"#3ddbb8\" text-anchor=\"middle\">L3\u003c/text>\u003crect x=\"34\" y=\"40\" width=\"42\" height=\"24\" rx=\"6\" fill=\"#cfd6df\"/>\u003cpath d=\"M76 52h12\" fill=\"none\" stroke=\"#5c6675\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ctext x=\"108\" y=\"61\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"23\" fill=\"#3ddbb8\" text-anchor=\"middle\">L4\u003c/text>\u003crect x=\"34\" y=\"72\" width=\"42\" height=\"24\" rx=\"6\" fill=\"#cfd6df\"/>\u003cpath d=\"M76 84h12\" fill=\"none\" stroke=\"#5c6675\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ctext x=\"108\" y=\"93\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"23\" fill=\"#3ddbb8\" text-anchor=\"middle\">L5\u003c/text>","undo":"\u003cpath d=\"M16 42H52A20 20 0 0 1 52 82H28M34 24L16 42L34 60\" fill=\"none\" stroke=\"#ffd54a\" stroke-width=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003cg transform=\"translate(94 28) scale(.55 .55)\">\u003cpath d=\"M62 20H22A20 20 0 0 0 22 60H46M44 2L62 20L44 38\" fill=\"none\" stroke=\"#ffd54a\" stroke-width=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003c/g>\u003ctext x=\"112\" y=\"88\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"17\" fill=\"#ffd54a\" text-anchor=\"middle\">hold\u003c/text>","up":"\u003cpath d=\"M72 94V26M42 56L72 26L102 56\" fill=\"none\" stroke=\"#eef2f7\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />","win1":"\u003cellipse cx=\"66\" cy=\"60\" rx=\"54\" ry=\"40\" fill=\"#4a4f57\"/>\u003cellipse cx=\"66\" cy=\"60\" rx=\"47\" ry=\"33\" fill=\"#8f959e\"/>\u003cpath d=\"M24 52Q26 32 52 32Q70 32 70 46Q66 66 40 74Q24 74 24 52Z\" fill=\"#b9bfc7\"/>\u003cellipse cx=\"96\" cy=\"52\" rx=\"11\" ry=\"15\" fill=\"#b9bfc7\"/>\u003ccircle cx=\"66\" cy=\"78\" r=\"10\" fill=\"#fff\"/>\u003cpath d=\"M62 86h8l-4 10z\" fill=\"#fff\"/>\u003ccircle cx=\"122\" cy=\"22\" r=\"17\" fill=\"#3ddbb8\"/>\u003ctext x=\"122\" y=\"31\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#14171c\" text-anchor=\"middle\">1\u003c/text>","win2":"\u003cellipse cx=\"66\" cy=\"60\" rx=\"54\" ry=\"40\" fill=\"#23272d\"/>\u003cpath d=\"M20 46Q30 26 58 23M112 46Q102 26 74 23M18 70Q24 86 40 94M114 70Q108 86 92 94\" fill=\"none\" stroke=\"#fff\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ccircle cx=\"66\" cy=\"72\" r=\"15\" fill=\"#fff\"/>\u003ccircle cx=\"66\" cy=\"72\" r=\"8\" fill=\"#aab2bd\"/>\u003cpath d=\"M60 88h12l-6 14zM50 84l-14 8M82 84l14 8\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\"/>\u003ccircle cx=\"122\" cy=\"22\" r=\"17\" fill=\"#3ddbb8\"/>\u003ctext x=\"122\" y=\"31\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#14171c\" text-anchor=\"middle\">2\u003c/text>","win3":"\u003cellipse cx=\"66\" cy=\"58\" rx=\"40\" ry=\"47\" fill=\"#fff\"/>\u003cellipse cx=\"66\" cy=\"58\" rx=\"33\" ry=\"40\" fill=\"#8d939c\"/>\u003cpath d=\"M66 20V38M66 82V97\" stroke=\"#24282e\" stroke-width=\"4\"/>\u003cpath d=\"M62 42Q48 44 54 62Q60 58 62 50ZM70 42Q84 44 78 62Q72 58 70 50Z\" fill=\"#24282e\"/>\u003ccircle cx=\"122\" cy=\"22\" r=\"17\" fill=\"#3ddbb8\"/>\u003ctext x=\"122\" y=\"31\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#14171c\" text-anchor=\"middle\">3\u003c/text>","win4":"\u003cpath d=\"M14 46Q18 18 62 18Q112 18 126 44Q124 54 96 56Q82 58 72 74Q58 98 34 96Q10 90 14 46Z\" fill=\"#a9634a\"/>\u003cpath d=\"M14 46Q18 18 62 18Q112 18 126 44Q124 54 96 56Q82 58 72 74Q58 98 34 96Q10 90 14 46Z\" fill=\"none\" stroke=\"#d58a6c\" stroke-width=\"5\"/>\u003cpath d=\"M44 88Q50 60 78 44M54 62Q42 52 34 52M66 50Q72 38 88 34\" fill=\"none\" stroke=\"#f3c9b6\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ccircle cx=\"38\" cy=\"72\" r=\"8\" fill=\"#5e3222\"/>\u003ccircle cx=\"122\" cy=\"22\" r=\"17\" fill=\"#3ddbb8\"/>\u003ctext x=\"122\" y=\"31\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#14171c\" text-anchor=\"middle\">4\u003c/text>","win6":"\u003cellipse cx=\"66\" cy=\"58\" rx=\"40\" ry=\"47\" fill=\"#fff\"/>\u003cellipse cx=\"66\" cy=\"58\" rx=\"33\" ry=\"40\" fill=\"#a6abb3\"/>\u003cpath d=\"M66 58L98 46Q102 66 92 84Z\" fill=\"#4b5058\" stroke=\"#ff7a72\" stroke-width=\"5\" stroke-linejoin=\"round\"/>\u003cpath d=\"M66 20V38M66 82V97\" stroke=\"#30353c\" stroke-width=\"4\"/>\u003cpath d=\"M62 42Q48 44 54 62Q60 58 62 50ZM70 42Q84 44 78 62Q72 58 70 50Z\" fill=\"#30353c\"/>\u003ccircle cx=\"122\" cy=\"22\" r=\"17\" fill=\"#3ddbb8\"/>\u003ctext x=\"122\" y=\"31\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#14171c\" text-anchor=\"middle\">6\u003c/text>","win9":"\u003cellipse cx=\"66\" cy=\"60\" rx=\"54\" ry=\"42\" fill=\"#d9dee5\"/>\u003cpath d=\"M58 32Q26 24 20 60Q22 88 48 88Q58 84 56 64Z\" fill=\"#15181d\"/>\u003cpath d=\"M74 32Q106 24 112 60Q110 88 84 88Q74 84 76 64Z\" fill=\"#15181d\"/>\u003cpath d=\"M54 58Q42 56 34 44M54 60Q42 66 34 76M44 57L30 60M78 58Q90 56 98 44M78 60Q90 66 98 76M88 57L102 60\" fill=\"none\" stroke=\"#8f98a4\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\u003ccircle cx=\"122\" cy=\"22\" r=\"17\" fill=\"#3ddbb8\"/>\u003ctext x=\"122\" y=\"31\" font-family=\"Inter,Helvetica Neue,Arial,sans-serif\" font-weight=\"700\" font-size=\"26\" fill=\"#14171c\" text-anchor=\"middle\">9\u003c/text>","winFolder":"\u003cpath d=\"M14 30Q14 22 22 22H50L60 34H122Q130 34 130 42V90Q130 98 122 98H22Q14 98 14 90Z\" fill=\"#2b6d62\"/>\u003ccircle cx=\"72\" cy=\"66\" r=\"22\" fill=\"#fff\"/>\u003cpath d=\"M72 44A22 22 0 0 1 72 88Z\" fill=\"#14171c\"/>\u003ccircle cx=\"72\" cy=\"66\" r=\"22\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\"/>"},"iconNames":{"prev":"Prev Field","backspace":"Backspace","dictate":"Dictate","delete":"Delete","next":"Next Field","selWord":"Sel Word","delWordL":"‹ Del Word","up":"Up","delWordR":"Del Word ›","undo":"Undo / Redo","enter":"Enter","left":"Left","down":"Down","right":"Right","pageNext":"Pacs","ruler":"Ruler","roi":"Roi","spine":"Spine Labels","scout":"Scout Lines","localizer":"Localizer","overlays":"Overlays","measure":"Measure","imgUp":"Image Up","cine":"Cine","winFolder":"Windowing","serPrev":"Prev Series","imgDown":"Image Down","serNext":"Next Series","pagePrev":"Report","folderBack":"Back","win1":"Soft Tissue","win2":"Bone","win3":"Brain","win4":"Liver","win6":"Stroke","win9":"Lung"},"commands":[{"id":"prev","group":"PowerScribe","mods":1,"key":104,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"prev","label":"PREV FIELD","bg":"#14171c","does":"Previous field"},{"id":"backspace","group":"PowerScribe","mods":2,"key":113,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"backspace","label":"BACKSPACE","bg":"#14171c","does":"Delete one character back"},{"id":"dictate","group":"PowerScribe","mods":1,"key":105,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"dictate","label":"DICTATE","bg":"#c62828","does":"Dictation on/off"},{"id":"delete","group":"PowerScribe","mods":2,"key":114,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"delete","label":"DELETE","bg":"#14171c","does":"Delete one character forward"},{"id":"next","group":"PowerScribe","mods":1,"key":106,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"next","label":"NEXT FIELD","bg":"#14171c","does":"Next field"},{"id":"selWord","group":"PowerScribe","mods":1,"key":107,"mode":2,"dmods":1,"dkey":108,"hmods":0,"hkey":0,"icon":"selWord","label":"SEL WORD","bg":"#14171c","does":"Select the next word"},{"id":"selWord2","group":"PowerScribe","mods":1,"key":108,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"selWord","label":"SELECT THE W","bg":"#14171c","does":"Select the word before"},{"id":"delWordL","group":"PowerScribe","mods":1,"key":112,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"delWordL","label":"‹ DEL WORD","bg":"#14171c","does":"Delete the word before the cursor"},{"id":"up","group":"PowerScribe","mods":1,"key":110,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"up","label":"UP","bg":"#14171c","does":"Arrow up"},{"id":"delWordR","group":"PowerScribe","mods":1,"key":113,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"delWordR","label":"DEL WORD ›","bg":"#14171c","does":"Delete the word after the cursor"},{"id":"undo","group":"PowerScribe","mods":2,"key":108,"mode":0,"dmods":0,"dkey":0,"hmods":2,"hkey":110,"icon":"undo","label":"UNDO / REDO","bg":"#14171c","does":"Undo"},{"id":"undo2","group":"PowerScribe","mods":2,"key":110,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"undo","label":"REDO","bg":"#14171c","does":"Redo"},{"id":"enter","group":"PowerScribe","mods":2,"key":105,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"enter","label":"ENTER","bg":"#14171c","does":"Enter key"},{"id":"left","group":"PowerScribe","mods":1,"key":114,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"left","label":"LEFT","bg":"#14171c","does":"Arrow left"},{"id":"down","group":"PowerScribe","mods":1,"key":115,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"down","label":"DOWN","bg":"#14171c","does":"Arrow down"},{"id":"right","group":"PowerScribe","mods":2,"key":104,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"right","label":"RIGHT","bg":"#14171c","does":"Arrow right"},{"id":"ruler","group":"PACS tools","mods":3,"key":107,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"ruler","label":"RULER","bg":"#14171c","does":"Ruler"},{"id":"roi","group":"PACS tools","mods":3,"key":108,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"roi","label":"ROI","bg":"#14171c","does":"ROI"},{"id":"spine","group":"PACS tools","mods":3,"key":109,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"spine","label":"SPINE LABELS","bg":"#14171c","does":"Spine labels"},{"id":"scout","group":"PACS tools","mods":3,"key":110,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"scout","label":"SCOUT LINES","bg":"#14171c","does":"Scout line mode"},{"id":"localizer","group":"PACS tools","mods":3,"key":111,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"localizer","label":"LOCALIZER","bg":"#14171c","does":"Localizer mode"},{"id":"overlays","group":"PACS tools","mods":3,"key":112,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"overlays","label":"OVERLAYS","bg":"#14171c","does":"Show or hide the text on images"},{"id":"measure","group":"PACS tools","mods":3,"key":113,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"measure","label":"MEASURE","bg":"#14171c","does":"Show or hide the measuring tools"},{"id":"imgUp","group":"PACS tools","mods":3,"key":114,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"imgUp","label":"IMAGE UP","bg":"#14171c","does":"Scroll one image up"},{"id":"cine","group":"PACS tools","mods":3,"key":115,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"cine","label":"CINE","bg":"#14171c","does":"Play or stop cine"},{"id":"serPrev","group":"PACS tools","mods":2,"key":106,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"serPrev","label":"PREV SERIES","bg":"#14171c","does":"Previous series"},{"id":"imgDown","group":"PACS tools","mods":2,"key":107,"mode":2,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"imgDown","label":"IMAGE DOWN","bg":"#14171c","does":"Scroll one image down"},{"id":"serNext","group":"PACS tools","mods":2,"key":111,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"serNext","label":"NEXT SERIES","bg":"#14171c","does":"Next series"},{"id":"win1","group":"Windowing","mods":3,"key":104,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win1","label":"SOFT TISSUE","bg":"#14171c","does":"Soft tissue window"},{"id":"win2","group":"Windowing","mods":3,"key":105,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win2","label":"BONE","bg":"#14171c","does":"Bone window"},{"id":"win3","group":"Windowing","mods":3,"key":106,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win3","label":"BRAIN","bg":"#14171c","does":"Brain window"},{"id":"win4","group":"Windowing","mods":2,"key":112,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win4","label":"LIVER","bg":"#14171c","does":"Liver window"},{"id":"win6","group":"Windowing","mods":2,"key":115,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win6","label":"STROKE","bg":"#14171c","does":"Stroke window"},{"id":"win9","group":"Windowing","mods":2,"key":109,"mode":0,"dmods":0,"dkey":0,"hmods":0,"hkey":0,"icon":"win9","label":"LUNG","bg":"#14171c","does":"Lung window"}]};</script>
+<script>'use strict';
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const VID = 0x1209, PID = 0x0007, ELGATO = 0x0FD9;
+let layout = Core.cleanLayout(DATA.layout), page = 0, sel = 0, feather = null, busy = false, dirty = false, testing = 0, down = 0, history = [], lastInfo = null;
+
+const say = (t, err) => { $('status').textContent = t; $('status').classList.toggle('err', !!err); };
+const cur = () => layout.pages[page].keys[sel];
+
+//---------------------------------------------------------------- pictures
+const cache = new Map();
+function load(src) {
+  if (!cache.has(src)) cache.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That picture couldn't be read.")); i.src = src; }));
+  return cache.get(src);
+}
+const svgUrl = body => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${body}</svg>`);
+const isEmpty = k => !k.icon && !k.img && !k.label && k.type === Core.NONE;
+
+async function draw(canvas, k) {
+  canvas.width = canvas.height = 144;
+  const c = canvas.getContext('2d');
+  c.fillStyle = isEmpty(k) ? '#000' : k.bg; c.fillRect(0, 0, 144, 144);
+  const art = k.img || (DATA.icons[k.icon] && svgUrl(DATA.icons[k.icon]));
+  if (art) {
+    const i = await load(art);
+    if (k.img) { const s = (k.label ? 104 : 144) / Math.max(i.width, i.height), w = i.width * s, h = i.height * s; c.drawImage(i, (144 - w) / 2, (k.label ? 104 : 144) / 2 - h / 2, w, h); }
+    else c.drawImage(i, 0, 0, 144, 144);
+  }
+  if (k.label) {
+    let size = 21; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const font = () => c.font = `700 ${size}px Inter, "Helvetica Neue", Arial, sans-serif`;
+    font(); while (c.measureText(k.label).width > 134 && size > 12) { size--; font(); }
+    const [r, g, b] = [1, 3, 5].map(o => parseInt(k.bg.slice(o, o + 2), 16));
+    c.fillStyle = r * .299 + g * .587 + b * .114 > 160 ? '#101418' : '#fff';
+    c.fillText(k.label, 72, art ? 130 : 79, 138);
+  }
+}
+// What the MK.2 wants: 72 x 72, upside down, JPEG. Under 2 KB draws fastest.
+async function jpegFor(k) {
+  if (isEmpty(k)) return null;
+  const big = document.createElement('canvas'); await draw(big, k);
+  const s = document.createElement('canvas'); s.width = s.height = 72;
+  const c = s.getContext('2d'); c.imageSmoothingQuality = 'high'; c.translate(72, 72); c.rotate(Math.PI); c.drawImage(big, 0, 0, 72, 72);
+  let out; for (const q of [.95, .9, .85, .8, .72]) { const b = await new Promise(r => s.toBlob(r, 'image/jpeg', q)); out = new Uint8Array(await b.arrayBuffer()); if (out.length <= 2032) break; }
+  return out;
+}
+async function build() {
+  const jpegs = [];
+  for (const p of layout.pages) { const row = []; for (const k of p.keys) row.push(await jpegFor(k)); jpegs.push(row); }
+  return Core.encode(layout, jpegs);
+}
+
+//---------------------------------------------------------------- editing
+function change(fn, keep) {
+  if (!keep) { history.push(JSON.stringify(layout)); if (history.length > 60) history.shift(); }
+  fn(); dirty = true; render();
+}
+// Typing in one box is one undo step.
+let editing = null;
+const edit = (id, fn) => { change(fn, editing === id); editing = id; };
+
+function render() {
+  page = Math.min(page, layout.pages.length - 1);
+  $('pages').replaceChildren(...layout.pages.map((p, i) => { const b = document.createElement('button'); b.textContent = p.name; b.setAttribute('aria-current', i === page); b.onclick = () => { page = i; sel = 0; editing = null; render(); }; return b; }));
+  if (document.activeElement !== $('page-name')) $('page-name').value = layout.pages[page].name;
+  $('page-left').disabled = page === 0; $('page-right').disabled = page === layout.pages.length - 1;
+  $('page-del').disabled = layout.pages.length === 1; $('add-page').disabled = layout.pages.length >= Core.MAX_PAGES;
+  $('undo').disabled = !history.length; $('save').disabled = !feather || busy || !!lastInfo?.test; $('boot').disabled = !feather || busy; $('copy').disabled = !feather;
+  $('how').hidden = !!feather; $('test').disabled = !feather || busy; $('test').textContent = testing ? 'Stop testing' : 'Test buttons'; $('test-note').hidden = !testing;
+  const tiles = [...$('deck').children];
+  layout.pages[page].keys.forEach((k, i) => {
+    const t = tiles[i]; t.setAttribute('aria-pressed', i === sel); t.classList.toggle('down', !!(down >> i & 1));
+    t.setAttribute('aria-label', `Button ${i + 1}: ${k.label || describe(k)}`); t.title = describe(k);
+    draw(t.firstChild, k).catch(e => say(e.message, true));
+  });
+  $('problems').textContent = Core.pageProblems(layout).join(' ');
+  renderEditor();
+  $('bright').value = layout.brightness; $('bright-v').textContent = layout.brightness + '%'; $('idle').value = String([0, 5, 15, 30, 60].includes(layout.idleMinutes) ? layout.idleMinutes : 0);
+}
+// "Double tap" and "Hold" pick from the same jobs as the button itself.
+const HOLDS = [['#0', 'Nothing extra, send it once'], ['#2', 'Repeat (the key stays down)'], ['#1', 'Press it again and again']];
+function fillExtra(s, mods, key, first) {
+  const at = DATA.commands.find(c => c.mods === mods && c.key === key);
+  s.replaceChildren(...(first.length ? first : [['', 'Nothing extra']]).map(([v, t]) => new Option(t, v)), ...DATA.commands.map(c => new Option(`${c.group}: ${c.does}`, c.id)));
+  if (key && !at) s.append(new Option(Core.comboName({mods, key}), '@same'));
+  s.value = !key ? (first.length ? '#0' : '') : at ? at.id : '@same';
+}
+const describe = k => k.type === Core.PAGE ? `Opens ${layout.pages[k.page]?.name || 'a page'}` : k.type === Core.KEY ? `Sends ${Core.comboName(k)}` : 'Does nothing';
+const command = k => k.type === Core.KEY ? DATA.commands.find(c => c.mods === k.mods && c.key === k.key) : null;
+
+function renderEditor() {
+  const k = cur(), c = command(k);
+  $('edit-title').textContent = `Button ${sel + 1} on ${layout.pages[page].name}`;
+  $('action').value = k.type === Core.PAGE ? '@page' : k.type === Core.NONE ? '@none' : c ? c.id : '@key';
+  $('does').textContent = c ? `${c.does}. The AutoHotkey script does this when it gets ${Core.comboName(k)}.` : '';
+  $('f-page').hidden = k.type !== Core.PAGE; $('f-key').hidden = k.type !== Core.KEY;
+  $('target').replaceChildren(...layout.pages.map((p, i) => new Option(p.name, i))); $('target').value = k.page;
+  for (const [n, bit] of Core.MODS) $('mod-' + n).checked = !!(k.mods & bit);
+  $('keycode').value = k.key; fillExtra($('double'), k.dmods, k.dkey, []); fillExtra($('hold'), k.hmods, k.hkey, HOLDS); if (!k.hkey) $('hold').value = '#' + k.mode;
+  $('wait-note').textContent = k.dkey ? 'A single tap goes out a quarter second later, because the Feather waits to see if you tap again.' : '';
+  const note = [];
+  if (k.type === Core.KEY) {
+    if (!k.key) note.push('Pick a key.');
+    else if (!Core.isSafe(k)) note.push(`${Core.comboName(k)} acts on whatever window you're in, with or without the script. F13 to F24 do nothing by themselves.`);
+    else if (!c) note.push('The script has no job for this key yet, so nothing will happen until one is added.');
+    if (k.mods & 12) note.push('Alt and Win can set off RadMapper on their own.');
+  }
+  $('key-note').textContent = note.join(' '); $('key-note').className = 'small warn';
+  if (document.activeElement !== $('label')) $('label').value = k.label;
+  $('bg').value = k.bg;
+  for (const b of $('icons').children) b.setAttribute('aria-pressed', !k.img && b.dataset.icon === k.icon);
+}
+
+for (let i = 0; i < Core.KEYS; i++) {
+  const t = document.createElement('button'); t.className = 'tile'; t.draggable = true; t.append(document.createElement('canvas'));
+  t.onclick = () => { sel = i; editing = null; render(); };
+  t.ondragstart = e => { e.dataTransfer.setData('text/x-key', String(i)); e.dataTransfer.effectAllowed = 'move'; };
+  t.ondragover = e => { e.preventDefault(); t.classList.add('over'); }; t.ondragleave = () => t.classList.remove('over');
+  t.ondrop = e => { e.preventDefault(); t.classList.remove('over'); const from = parseInt(e.dataTransfer.getData('text/x-key'), 10); if (!(from >= 0 && from < Core.KEYS) || from === i) return; editing = null; change(() => { const ks = layout.pages[page].keys; [ks[from], ks[i]] = [ks[i], ks[from]]; sel = i; }); };
+  $('deck').append(t);
+}
+{
+  const a = $('action'); a.append(new Option('Nothing', '@none'), new Option('Open a page', '@page'), new Option('Send another key', '@key'));
+  const groups = new Map();
+  for (const c of DATA.commands) { if (!groups.has(c.group)) { const g = document.createElement('optgroup'); g.label = c.group; groups.set(c.group, g); a.append(g); } groups.get(c.group).append(new Option(c.does, c.id)); }
+  for (const [n, bit] of Core.MODS) { const l = document.createElement('label'), b = document.createElement('input'); b.type = 'checkbox'; b.id = 'mod-' + n; b.onchange = () => { editing = null; change(() => { cur().mods ^= bit; }); }; l.append(b, ' ' + n); $('mods').append(l); }
+  $('keycode').append(new Option('Pick a key', 0), ...Core.KEYCODES.map(([c, n]) => new Option(n, c)));
+  for (const id of Object.keys(DATA.icons)) { const b = document.createElement('button'), i = new Image(); i.src = svgUrl(`<rect width="144" height="144" fill="#14171c"/>` + DATA.icons[id]); i.alt = DATA.iconNames[id] || id; b.title = i.alt; b.dataset.icon = id; b.append(i); b.onclick = () => { editing = null; change(() => { const k = cur(); k.icon = k.icon === id && !k.img ? '' : id; k.img = ''; }); }; $('icons').append(b); }
+}
+$('action').onchange = e => { const v = e.target.value; editing = null; change(() => {
+  const k = cur(), c = DATA.commands.find(c => c.id === v);
+  if (c) Object.assign(k, {...Core.blank(), type: Core.KEY, mods: c.mods, key: c.key, mode: c.mode, dmods: c.dmods, dkey: c.dkey, hmods: c.hmods, hkey: c.hkey, icon: c.icon, img: '', label: c.label, bg: c.bg, does: c.does});
+  else { k.type = v === '@page' ? Core.PAGE : v === '@key' ? Core.KEY : Core.NONE; k.does = ''; if (v === '@page') k.page = Math.min(k.page, layout.pages.length - 1); if (v === '@key') { k.key = 0; k.mods = 1; k.mode = 0; } }
+}); };
+$('target').onchange = e => { editing = null; change(() => { cur().page = +e.target.value; }); };
+$('keycode').onchange = e => { editing = null; change(() => { cur().key = +e.target.value; }); };
+$('double').onchange = e => { const c = DATA.commands.find(c => c.id === e.target.value); editing = null; change(() => Object.assign(cur(), {dmods: c ? c.mods : 0, dkey: c ? c.key : 0})); };
+$('hold').onchange = e => { const v = e.target.value, c = DATA.commands.find(c => c.id === v); editing = null; change(() => Object.assign(cur(), {mode: c ? 0 : +v.slice(1), hmods: c ? c.mods : 0, hkey: c ? c.key : 0})); };
+$('label').oninput = e => edit('label', () => { cur().label = e.target.value; });
+$('bg').oninput = e => edit('bg', () => { cur().bg = e.target.value; });
+$('clear').onclick = () => { editing = null; change(() => { layout.pages[page].keys[sel] = Core.blank(); }); };
+$('page-name').oninput = e => edit('name', () => { layout.pages[page].name = e.target.value || `Page ${page + 1}`; });
+$('add-page').onclick = () => { editing = null; change(() => { layout.pages.push({name: `Page ${layout.pages.length + 1}`, keys: Array.from({length: Core.KEYS}, Core.blank)}); page = layout.pages.length - 1; sel = 0; Object.assign(layout.pages[page].keys[14], {type: Core.PAGE, page: 0, label: 'BACK', icon: DATA.icons.pagePrev ? 'pagePrev' : ''}); }); };
+$('page-del').onclick = () => { editing = null; const n = layout.pages[page].name; change(() => { Core.removePage(layout, page); page = Math.max(0, page - 1); sel = 0; }); say(`Deleted "${n}". Undo brings it back.`); };
+$('page-left').onclick = () => { editing = null; change(() => { Core.movePage(layout, page, page - 1); page--; }); };
+$('page-right').onclick = () => { editing = null; change(() => { Core.movePage(layout, page, page + 1); page++; }); };
+$('undo').onclick = () => { editing = null; layout = JSON.parse(history.pop()); dirty = true; render(); };
+$('bright').oninput = e => edit('bright', () => { layout.brightness = +e.target.value; });
+$('idle').onchange = e => { editing = null; change(() => { layout.idleMinutes = +e.target.value; }); };
+
+let recording = false;
+$('record').onclick = () => { recording = !recording; $('record').textContent = recording ? 'Press a key' : 'Record'; };
+addEventListener('keydown', e => {
+  if (!recording) return; e.preventDefault();
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+  const k = Core.KEYCODES.find(x => x[2] === e.code); recording = false; $('record').textContent = 'Record';
+  if (!k) { say("That key can't be sent. Pick one from the list.", true); return; }
+  editing = null; change(() => { Object.assign(cur(), {key: k[0], mods: (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0)}); });
+}, true);
+
+$('upload').onclick = () => $('picture').click();
+$('picture').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    const i = await load(url), c = document.createElement('canvas'), s = Math.min(1, 144 / Math.max(i.width || 144, i.height || 144)); c.width = Math.max(1, (i.width || 144) * s); c.height = Math.max(1, (i.height || 144) * s);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    editing = null; change(() => { cur().img = c.toDataURL('image/png'); });
+  } catch (x) { say(x.message, true); } finally { cache.delete(url); URL.revokeObjectURL(url); }
+};
+
+//---------------------------------------------------------------- files
+$('export').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'deck-config', v: 1, layout}, null, 1)], {type: 'application/json'}));
+  a.download = `deck-layout-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say('Saved your layout as a file.');
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()), l = Core.cleanLayout(j.layout || j); editing = null; change(() => { layout = l; page = sel = 0; }); say(`Opened ${f.name}. Save to Feather to use it.`); }
+  catch (x) { say(x instanceof SyntaxError ? "That file isn't a layout from this page." : x.message, true); }
+};
+$('builtin').onclick = () => { editing = null; change(() => { layout = Core.cleanLayout(DATA.layout); page = sel = 0; }); say('The original layout is loaded here. Save to Feather to use it.'); };
+
+//---------------------------------------------------------------- Feather
+async function job(fn) {
+  if (busy) return; busy = true; render();
+  try { await fn(); } catch (x) { say(x.message, true); } finally { busy = false; $('bar').hidden = true; render(); }
+}
+const progress = p => { $('bar').hidden = false; $('bar').value = p; };
+async function readLayout() {
+  say('Reading the Feather...'); const b = await feather.read(progress); layout = Core.decode(b); history = []; editing = null; dirty = false; page = sel = 0; say('Connected. This is the layout on your Feather.');
+}
+async function open(dev) {
+  if (!dev.opened) await dev.open();
+  const f = new Core.Feather(dev, (m, p) => { down = m; if (testing && p < layout.pages.length && p !== page) { page = p; sel = 0; } if (testing) render(); });
+  const i = await f.info();
+  if (i.proto !== 1) throw new Error('This Feather needs a newer version of this page.');
+  feather = f; lastInfo = i;
+  if (i.test) { say('Connected. This is the test build, so it has no layout to edit yet.'); return; }
+  if (dirty) say('Connected. Your edits are still here: save them, or read the Feather again.'); else await readLayout();
+}
+$('connect').onclick = () => job(async () => {
+  if (!navigator.hid) throw new Error('Open this page in Chrome or Edge on a computer.');
+  const [d] = await navigator.hid.requestDevice({filters: [{vendorId: VID, productId: PID, usagePage: 0xFF60}, {vendorId: ELGATO}]});
+  $('how').classList.toggle('warn', !d || d.vendorId === ELGATO);
+  if (!d) say('Nothing was picked. If the Feather was not in the list, it is unplugged or does not have the firmware yet.', true);
+  else if (d.vendorId === ELGATO) say('That is the Stream Deck itself, plugged straight into this computer. Plug it into the Feather, and connect the Feather here.', true);
+  else await open(d);
+});
+navigator.hid?.addEventListener('disconnect', e => { if (feather?.dev === e.device) { feather = null; stopTest(); say('The Feather was unplugged.', true); render(); } });
+navigator.hid?.addEventListener('connect', () => reconnect());
+const reconnect = () => navigator.hid?.getDevices().then(ds => { const d = ds.find(d => d.vendorId === VID && d.productId === PID && d.collections.some(c => c.usagePage === 0xFF60)); if (d && !feather) job(() => open(d)); });
+reconnect();
+
+$('save').onclick = () => job(async () => {
+  stopTest(); say('Saving. Leave the Feather plugged in.');
+  await feather.write(await build(), progress); dirty = false; say('Saved. The MK.2 shows the new layout.');
+});
+$('load').onclick = () => { if (!feather) return say('Connect the Feather first.', true); if (lastInfo?.test) return say('The test build has no layout to read.', true); job(readLayout); };
+$('boot').onclick = () => job(async () => { await feather.bootloader(); say('Update mode is on. Drag the firmware file onto the RPI-RP2 drive.'); });
+function stopTest() { if (testing) clearInterval(testing); testing = 0; down = 0; if (feather) feather.live(false).catch(() => {}); }
+$('test').onclick = () => {
+  if (testing) stopTest();
+  else { const ping = () => feather?.live(true).catch(() => stopTest()); ping(); testing = setInterval(ping, 1000); }
+  render();
+};
+
+const STATES = ['No Stream Deck in the Feather', 'Sees the Stream Deck, still starting it', "Something is plugged in that isn't a 15-button Stream Deck", 'The Stream Deck works'];
+let report = '';
+async function check() {
+  if (!feather || busy || $('tab-feather').hidden) return;
+  try {
+    const [i, d] = [await feather.info(), await feather.diag()], hex = n => n.toString(16).padStart(4, '0');
+    $('health').textContent = STATES[d.state] || 'Unknown state';
+    const rows = [['Firmware', i.fw + (i.test ? ' test build' : '')], ['Stream Deck', d.vid ? `${hex(d.vid)}:${hex(d.pid)}` : 'none seen'], ['Button messages', `${d.reportsIn}, last one ${d.lastIn} bytes`], ['Pictures drawn', d.pictures], ['Last full redraw', d.drawMs ? d.drawMs + ' ms' : 'not yet'],
+      ['Errors', `${d.inErrors} reading, ${d.outErrors} drawing, ${d.outTimeouts} timeouts, ${d.featureErrors} brightness`], ['Restarts', `${d.attaches} starts, ${d.detaches} unplugged, ${d.resets} forced`], ['Picture path', `${d.pictureWay}, sizes ${d.inSize}/${d.outSize}`], ['On for', Math.round(d.upMs / 1000) + ' s']];
+    $('diag').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; return [t, v]; }));
+    report = [$('health').textContent, ...rows.map(r => r.join(': '))].join('\n');
+  } catch {}
+}
+setInterval(check, 1000);
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(report); say('Copied the report.'); } catch { say("The browser didn't allow copying. Select the text instead.", true); } };
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { for (const x of document.querySelectorAll('[data-tab]')) { x.setAttribute('aria-current', x === b); $('tab-' + x.dataset.tab).hidden = x !== b; } check(); };
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+render();
+</script>
+</body>
+</html>
