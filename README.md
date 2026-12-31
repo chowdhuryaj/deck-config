@@ -1,4 +1,4 @@
-# Deck Config 2
+# Deck Config 2.1
 
 Edit what each button of a 15-key Stream Deck does when it runs from a small USB adapter (Adafruit Feather RP2040 with USB Type A Host) instead of the Stream Deck app. Open the page in Chrome, Edge or Brave on a computer.
 
