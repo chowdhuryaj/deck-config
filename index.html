@@ -4433,6 +4433,8 @@ const DECK_STATES = [
   'Something else is plugged into the Feather (not a 15-key Stream Deck)',
   'Stream Deck MK.2 ready',
 ];
+// Whole address, so the link also works from a saved copy of the page.
+const FIRMWARE = 'https://chowdhuryaj.github.io/deck-config/deck-adapter-2.1.uf2';
 const APP_NAMES = ['Other program', 'PowerScribe', 'PACS', 'Chrome', 'Edge'];
 
 function defaultActionForKind(kind, layout) {
@@ -5532,6 +5534,7 @@ function renderFeatherPanel({
     el('h3', { text: 'Firmware update steps' }),
     el('ol', { class: 'small muted', style: 'padding-left:18px;margin:4px 0 8px' },
       el('li', { text: 'Save a backup file of your layout first.' }),
+      el('li', {}, 'Download ', el('a', { href: FIRMWARE, text: 'deck-adapter-2.1.uf2' }), ' (firmware 2.1).'),
       el('li', { text: 'On your Mac or home computer, click Start update mode (or hold BOOT and tap RESET on the Feather). A locked work computer may block the update drive.' }),
       el('li', { text: 'Drag deck-adapter-2.1.uf2 onto the RPI-RP2 drive. The Feather restarts by itself.' }),
     ),

@@ -3,11 +3,14 @@
 Edit what each button of a 15-key Stream Deck does when it runs from a small USB adapter (Adafruit Feather RP2040 with USB Type A Host) instead of the Stream Deck app. Open the page in Chrome, Edge or Brave on a computer.
 
 - `index.html`: the whole page. A downloaded copy works offline.
+- `deck-adapter-2.1.uf2`: firmware 2.1 for the adapter. The update steps are in the page, under **Your Feather**. An adapter with no saved layout starts with the page's default one. SHA-256: `2f385e25784302dde3d9e60dc386ade0246d8ff4fa1399b016a8faf0eb36fb54`
 - `v1/index.html`: the page before this one, for firmware 1.0. Online it's at [/v1/](https://chowdhuryaj.github.io/deck-config/v1/).
 
 Your layout stays on the adapter, in this browser and in the files you save. The page sends nothing anywhere. Not made or endorsed by Elgato.
 
 Offered without any warranty. Check what a button sends before you rely on it.
+
+The firmware uses a USB id meant for testing, so it's for your own devices and not for ones you sell or hand out.
 
 Icon and font licences are in `LICENCES.txt`.
 
